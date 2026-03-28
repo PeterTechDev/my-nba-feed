@@ -110,17 +110,17 @@ export default function NewsFeed({ limit = 3 }: { limit?: number }) {
           <>
             <ul className="divide-y divide-white/5">
               {displayNews.map((item, i) => (
-                <>
+                <li key={item.link || i} className="group">
                   {separatorIndex !== null && i === separatorIndex && (
-                    <li key={`separator-${i}`} className="py-3 -mx-2 px-2 flex items-center gap-3 select-none">
+                    <div className="py-3 -mx-2 px-2 flex items-center gap-3 select-none">
                       <div className="flex-1 border-t border-dashed border-white/15" />
                       <span className="text-[10px] font-medium text-white/30 whitespace-nowrap shrink-0">
                         Since your last visit ({relativeVisitTime(lastVisitAt!)})
                       </span>
                       <div className="flex-1 border-t border-dashed border-white/15" />
-                    </li>
+                    </div>
                   )}
-                  <li key={i} className="group py-3 -mx-2 px-2 rounded-lg hover:bg-white/5 transition-colors first:pt-0">
+                  <div className="py-3 -mx-2 px-2 rounded-lg hover:bg-white/5 transition-colors">
                     <a
                       href={item.link}
                       target="_blank"
@@ -147,8 +147,8 @@ export default function NewsFeed({ limit = 3 }: { limit?: number }) {
                     {hideHeadlines && item.isSpoiler && !revealed && (
                       <p className="text-[11px] text-white/25 mt-1">Tap reveal to view the original headline</p>
                     )}
-                  </li>
-                </>
+                  </div>
+                </li>
               ))}
             </ul>
             {hasMore && (

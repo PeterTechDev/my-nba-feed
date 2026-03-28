@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
         homeScore: g.home_team_score,
         awayScore: g.visitor_team_score,
         isHome,
-        won: g.status === "Final" ? teamScore > oppScore : undefined,
+        won: isFinalStatus(g.status) ? teamScore > oppScore : undefined,
       };
     };
 

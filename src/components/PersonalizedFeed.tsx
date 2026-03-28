@@ -149,15 +149,15 @@ function TeamNewsSection({ team }: TeamNewsSectionProps) {
         ) : (
           <ul className="divide-y divide-white/5">
             {news.map((item, i) => (
-              <>
+              <li key={item.link || i}>
                 {separatorIndex !== null && i === separatorIndex && (
-                  <li key={`sep-${i}`} className="py-2 flex items-center gap-2">
+                  <div className="py-2 flex items-center gap-2">
                     <div className="flex-1 border-t border-dashed border-white/15" />
-                    <span className="text-[10px] text-white/30 whitespace-nowrap shrink-0">Older</span>
+                    <span className="text-[10px] text-white/30 whitespace-nowrap shrink-0">Since your last visit</span>
                     <div className="flex-1 border-t border-dashed border-white/15" />
-                  </li>
+                  </div>
                 )}
-                <li key={i} className="py-2.5 first:pt-0">
+                <div className="py-2.5">
                   <a
                     href={item.link}
                     target="_blank"
@@ -170,8 +170,8 @@ function TeamNewsSection({ team }: TeamNewsSectionProps) {
                     {item.source && <span>{item.source} · </span>}
                     {item.pubDate && relativeTime(item.pubDate)}
                   </p>
-                </li>
-              </>
+                </div>
+              </li>
             ))}
           </ul>
         )}

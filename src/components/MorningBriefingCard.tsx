@@ -4,7 +4,8 @@ import { useGameData } from "@/hooks/useGameData";
 import { useTeam } from "@/hooks/useTeam";
 import { useSpoilerContext } from "./SpoilerModeProvider";
 import { NewsItem, getNews, getOpponent, getTeamScore, getOpponentScore, fetchGameData, GameInfo } from "@/lib/api";
-import { useFavoriteTeams, useFavoriteTeamObjects } from "@/hooks/useFavoriteTeams";
+import { useFavoriteTeams } from "@/hooks/useFavoriteTeams";
+import { useLastVisit } from "@/hooks/useLastVisit";
 import { teams } from "@/lib/teams";
 
 function isSameLocalDay(dateStr: string): boolean {
@@ -43,14 +44,28 @@ function formatDate(dateStr: string): string {
   });
 }
 
+function relativeTime(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
 export default function MorningBriefingCard() {
   const { selectedTeam } = useTeam();
   const { lastGame, currentGame, nextGame, loading } = useGameData();
   const { hideScores, hideHeadlines } = useSpoilerContext();
   const { favoriteTeamIds } = useFavoriteTeams();
-  const favoriteTeamObjects = useFavoriteTeamObjects();
+  const { lastVisitAt, ready: visitReady } = useLastVisit();
+
   const [topStory, setTopStory] = useState<NewsItem | null>(null);
   const [newsLoading, setNewsLoading] = useState(true);
+
+  // LeBron Watch — always surface his news
+  const [lebronStory, setLebronStory] = useState<NewsItem | null>(null);
+  const [lebronLoading, setLebronLoading] = useState(true);
 
   // For favorite teams: track which favorite played last night
   const [favLastNightGame, setFavLastNightGame] = useState<{ game: GameInfo; teamId: number } | null>(null);
@@ -63,6 +78,15 @@ export default function MorningBriefingCard() {
       setNewsLoading(false);
     });
   }, [selectedTeam.name]);
+
+  // LeBron news — fetched once, independent of team selection
+  useEffect(() => {
+    setLebronLoading(true);
+    getNews("LeBron James").then((news) => {
+      setLebronStory(news[0] || null);
+      setLebronLoading(false);
+    });
+  }, []);
 
   // Fetch last-night game for all favorites to find the best one to surface
   useEffect(() => {
@@ -120,8 +144,21 @@ export default function MorningBriefingCard() {
   })();
   const lastNightTeam = teams.find((t) => t.id === lastNightTeamId) ?? selectedTeam;
 
-  const hasContent = todayGame || lastNightGame || topStory;
-  if (!hasContent && !newsLoading) return null;
+  // "New since last visit" awareness
+  const topStoryIsNew =
+    visitReady &&
+    lastVisitAt !== null &&
+    topStory?.pubDate != null &&
+    new Date(topStory.pubDate).getTime() > new Date(lastVisitAt).getTime();
+
+  const lebronStoryIsNew =
+    visitReady &&
+    lastVisitAt !== null &&
+    lebronStory?.pubDate != null &&
+    new Date(lebronStory.pubDate).getTime() > new Date(lastVisitAt).getTime();
+
+  const hasContent = todayGame || lastNightGame || topStory || lebronStory;
+  if (!hasContent && !newsLoading && !lebronLoading) return null;
 
   return (
     <section className="rounded-xl overflow-hidden bg-[#161616] border border-[#2a2a2a]">
@@ -190,7 +227,11 @@ export default function MorningBriefingCard() {
             <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-1.5">
               Last Night
             </p>
-            {lastNightGame ? (
+
+            {/* Loading state while favorites are fetching */}
+            {favGamesLoading ? (
+              <div className="h-4 w-48 bg-white/10 rounded animate-pulse" />
+            ) : lastNightGame ? (
               <div className="flex items-center gap-3">
                 <div className="flex-1">
                   {/* Show which favorite team if different from selectedTeam */}
@@ -232,20 +273,8 @@ export default function MorningBriefingCard() {
                       </p>
                       <p className="text-xs text-white/50 mt-0.5">
                         {lastNightGame.won !== undefined && (
-                          <span
-                            className={
-                              (lastNightGame.homeTeam.id === lastNightTeam.id
-                                ? lastNightGame.homeScore > lastNightGame.awayScore
-                                : lastNightGame.awayScore > lastNightGame.homeScore)
-                                ? "text-emerald-400 font-semibold"
-                                : "text-red-400 font-semibold"
-                            }
-                          >
-                            {(lastNightGame.homeTeam.id === lastNightTeam.id
-                              ? lastNightGame.homeScore > lastNightGame.awayScore
-                              : lastNightGame.awayScore > lastNightGame.homeScore)
-                              ? "Win"
-                              : "Loss"}
+                          <span className={lastNightGame.won ? "text-emerald-400 font-semibold" : "text-red-400 font-semibold"}>
+                            {lastNightGame.won ? "Win" : "Loss"}
                             {" · "}
                           </span>
                         )}
@@ -272,11 +301,18 @@ export default function MorningBriefingCard() {
 
           <div className="border-t border-white/[0.06]" />
 
-          {/* HOT TAKE */}
+          {/* TOP STORY */}
           <div>
-            <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-1.5">
-              🔥 Hot Take
-            </p>
+            <div className="flex items-center gap-2 mb-1.5">
+              <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest">
+                📰 Top Story
+              </p>
+              {topStoryIsNew && (
+                <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-emerald-400">
+                  New
+                </span>
+              )}
+            </div>
             {newsLoading ? (
               <div className="h-4 w-3/4 bg-white/10 rounded animate-pulse" />
             ) : topStory ? (
@@ -299,23 +335,57 @@ export default function MorningBriefingCard() {
                     <span> · </span>
                   )}
                   {topStory.pubDate && (
-                    <span>
-                      {(() => {
-                        const diff =
-                          Date.now() -
-                          new Date(topStory.pubDate).getTime();
-                        const mins = Math.floor(diff / 60000);
-                        if (mins < 60) return `${mins}m ago`;
-                        const hrs = Math.floor(mins / 60);
-                        if (hrs < 24) return `${hrs}h ago`;
-                        return `${Math.floor(hrs / 24)}d ago`;
-                      })()}
-                    </span>
+                    <span>{relativeTime(topStory.pubDate)}</span>
                   )}
                 </p>
               </a>
             ) : (
               <p className="text-sm text-white/35 italic">No stories right now</p>
+            )}
+          </div>
+
+          <div className="border-t border-white/[0.06]" />
+
+          {/* LEBRON WATCH */}
+          <div>
+            <div className="flex items-center gap-2 mb-1.5">
+              <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest">
+                👑 LeBron Watch
+              </p>
+              {lebronStoryIsNew && (
+                <span className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-400">
+                  New
+                </span>
+              )}
+            </div>
+            {lebronLoading ? (
+              <div className="h-4 w-3/4 bg-white/10 rounded animate-pulse" />
+            ) : lebronStory ? (
+              <a
+                href={lebronStory.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group block"
+              >
+                <p className="text-sm font-medium text-white/85 group-hover:text-white transition-colors line-clamp-2">
+                  {hideHeadlines && lebronStory.isSpoiler
+                    ? lebronStory.safeTitle
+                    : lebronStory.title}
+                </p>
+                <p className="text-xs text-white/35 mt-1">
+                  {lebronStory.source && (
+                    <span className="text-white/50">{lebronStory.source}</span>
+                  )}
+                  {lebronStory.source && lebronStory.pubDate && (
+                    <span> · </span>
+                  )}
+                  {lebronStory.pubDate && (
+                    <span>{relativeTime(lebronStory.pubDate)}</span>
+                  )}
+                </p>
+              </a>
+            ) : (
+              <p className="text-sm text-white/35 italic">No LeBron news right now</p>
             )}
           </div>
         </div>
