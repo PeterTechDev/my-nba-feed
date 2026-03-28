@@ -2,6 +2,9 @@
 import { teams } from "@/lib/teams";
 import { useFavoriteTeams } from "@/hooks/useFavoriteTeams";
 
+// Peter's known favorites — surface them as suggested teams
+const SUGGESTED_TEAM_IDS = new Set([2, 14]); // Celtics (2), Lakers/LeBron (14)
+
 interface FavoriteTeamsModalProps {
   onClose: () => void;
 }
@@ -27,7 +30,7 @@ export default function FavoriteTeamsModal({ onClose }: FavoriteTeamsModalProps)
             <h2 className="text-xl font-bold">⚙️ My Teams</h2>
             <p className="text-sm text-white/40 mt-1">
               {favoriteTeamIds.length === 0
-                ? "No teams selected — showing the full league feed."
+                ? "Pick your teams — starred ones are suggested for you."
                 : `${favoriteTeamIds.length} team${favoriteTeamIds.length > 1 ? "s" : ""} selected — your feed is personalized.`}
             </p>
           </div>
@@ -108,6 +111,11 @@ export default function FavoriteTeamsModal({ onClose }: FavoriteTeamsModalProps)
                         style={{ backgroundColor: team.primaryColor }}
                       />
                     )}
+                    {!selected && SUGGESTED_TEAM_IDS.has(team.id) && favoriteTeamIds.length === 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 rounded-full bg-amber-500/80 px-1 py-0.5 text-[7px] font-bold text-black leading-none">
+                        ★
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -117,7 +125,7 @@ export default function FavoriteTeamsModal({ onClose }: FavoriteTeamsModalProps)
 
         <div className="mt-2 pt-4 border-t border-white/5">
           <p className="text-xs text-white/30 text-center">
-            Selections are saved automatically · No teams selected shows the full league
+            Selections saved automatically · ★ = suggested based on your profile
           </p>
         </div>
       </div>

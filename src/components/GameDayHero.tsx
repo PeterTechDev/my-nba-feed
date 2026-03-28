@@ -69,7 +69,7 @@ export default function GameDayHero() {
             {isLive ? "Live Now" : "Game Day"}
           </span>
           <div>
-            <p className="text-sm text-white/45">{isLive ? "Live focus" : "Tonight&apos;s focus"}</p>
+            <p className="text-sm text-white/45">{isLive ? "Live focus" : "Tonight's focus"}</p>
             <h2 className="text-2xl font-bold sm:text-3xl">{matchupLabel}</h2>
           </div>
           <div className="flex flex-wrap gap-2 text-sm text-white/60">
